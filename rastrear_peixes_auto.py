@@ -120,7 +120,34 @@ def _build_resumo(traj_df: pd.DataFrame) -> pd.DataFrame:
         .sort_values("frames_visiveis", ascending=False)
     )
     resumo["duracao_em_cena_s"] = (resumo["ultimo_segundo"] - resumo["primeiro_segundo"]).round(2)
-    return resumo
+        return resumo
+
+
+SUMMARY_COLUMNS: list[str] = [
+    "track_id",
+    "frames_visiveis",
+    "primeiro_segundo",
+    "ultimo_segundo",
+    "confianca_media",
+    "largura_media_px",
+    "classe_prevista",
+    "duracao_em_cena_s",
+]
+
+
+def summarize_trajectories(traj_rows: list[dict]) -> pd.DataFrame:
+    """Build the per-track_id summary DataFrame from raw trajectory rows.
+
+    Pure function: it needs no video, YOLO model or ffmpeg, so the
+    per-fish trajectory stats (frames_visiveis, primeiro_segundo,
+    ultimo_segundo, confianca_media, largura_media_px, duracao_em_cena_s)
+    are unit-testable on their own. Rows are sorted by frames_visiveis
+    descending. An empty input returns an empty DataFrame with the
+    expected summary columns.
+    """
+    if not traj_rows:
+        return pd.DataFrame(columns=SUMMARY_COLUMNS)
+    return _build_resumo(pd.DataFrame(traj_rows))
 
 
 def run_tracking(
@@ -308,8 +335,9 @@ def run_tracking(
     traj_csv = out_dir / "trajetorias.csv"
     traj_df.to_csv(traj_csv, index=False)
 
-    if not traj_df.empty:
-        _build_resumo(traj_df).to_csv(out_dir / "resumo_individuos.csv", index=False)
+        resumo = summarize_trajectories(traj_rows)
+    if not resumo.empty:
+        resumo.to_csv(out_dir / "resumo_individuos.csv", index=False)
 
     print(f"\nRastreamento concluído! Total de peixes únicos: {len(trails)}")
     print(f"Vídeo anotado: {final_video_out}")
